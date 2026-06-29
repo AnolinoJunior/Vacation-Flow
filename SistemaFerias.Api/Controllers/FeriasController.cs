@@ -179,4 +179,11 @@ public class FeriasController : ControllerBase
         await _context.SaveChangesAsync();
         return NoContent();
     }
+
+    [HttpGet("buscar-usuarios")]
+    public IActionResult BuscarUsuarios(string nome)
+    {
+        var usuarios = _adService.BuscarUsuarios(nome);
+        return Ok(usuarios);
+    }
 }

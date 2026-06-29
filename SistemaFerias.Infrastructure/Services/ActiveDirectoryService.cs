@@ -1,14 +1,19 @@
 using System.DirectoryServices.AccountManagement;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using SistemaFerias.Domain.DTOs;
 
 namespace SistemaFerias.Infrastructure.Services;
 
 public interface IActiveDirectoryService
+
 {
     bool BloquearConta(string loginAd);
     bool ReativarConta(string loginAd);
     bool UsuarioExiste(string loginAd);
+
+    List<UsuarioAdDto> BuscarUsuarios(String nome); 
+      
 }
 
 public class ActiveDirectoryService : IActiveDirectoryService
@@ -66,6 +71,59 @@ public class ActiveDirectoryService : IActiveDirectoryService
         {
             _logger.LogError(ex, "Erro ao verificar existência do usuário {Login} no AD.", loginAd);
             return false;
+        }
+    }
+    public List<UsuarioAdDto> BuscarUsuarios(string nome)
+    {
+        var lista = new List<UsuarioAdDto>();
+
+        if (_useMock)
+        {
+            lista.Add(new UsuarioAdDto
+            {
+                Nome = "Usuário Mock",
+                Login = "usuario.mock",
+                Email = "usuario.mock@empresa.com"
+            });
+
+            return lista;
+        }
+
+        try
+        {
+            using var context = new PrincipalContext(
+                ContextType.Domain,
+                _domain,
+                _container,
+                _adminUser,
+                _adminPassword);
+
+            var filtro = new UserPrincipal(context)
+            {
+                DisplayName = $"*{nome}*"
+            };
+
+            using var searcher = new PrincipalSearcher(filtro);
+
+            foreach (var resultado in searcher.FindAll())
+            {
+                if (resultado is UserPrincipal usuario)
+                {
+                    lista.Add(new UsuarioAdDto
+                    {
+                        Nome = usuario.DisplayName ?? "",
+                        Login = usuario.SamAccountName ?? "",
+                        Email = usuario.EmailAddress
+                    });
+                }
+            }
+
+            return lista;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Erro ao buscar usuários no Active Directory.");
+            return lista;
         }
     }
 
